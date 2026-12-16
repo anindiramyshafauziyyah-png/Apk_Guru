@@ -279,7 +279,7 @@ fun DashboardScreen(
                         )
                         if (!teacher?.homeroomClass.isNullOrBlank()) {
                             StatusBadge(
-                                text = "Wali ${teacher?.homeroomClass}",
+                                text = "Wali ${teacher.homeroomClass}",
                                 backgroundColor = SkyTint,
                                 contentColor = RoyalNavy
                             )

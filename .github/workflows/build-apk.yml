@@ -29,18 +29,34 @@ jobs:
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.3.1"
 
-      - name: Ensure gradlew is executable
-        run: chmod +x gradlew
+      - name: Prepare Gradle runner
+        run: |
+          if [ -f "./gradlew" ] && [ -f "./gradle/wrapper/gradle-wrapper.jar" ]; then
+            chmod +x ./gradlew
+            echo "GRADLE_CMD=./gradlew" >> "$GITHUB_ENV"
+          else
+            echo "GRADLE_CMD=gradle" >> "$GITHUB_ENV"
+          fi
 
-      - name: Decode debug keystore
-        run: base64 -d debug.keystore.base64 > debug.keystore
+      - name: Accept Android SDK licenses
+        run: |
+          if [ -n "$ANDROID_HOME" ] && [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          fi
 
-      - name: Run unit & Compose UI tests
-        run: ./gradlew :app:testDebugUnitTest
+      - name: Prepare debug keystore
+        run: |
+          if [ -f "debug.keystore.base64" ]; then
+            tr -d '\n\r ' < debug.keystore.base64 | base64 -d > debug.keystore
+          else
+            keytool -genkeypair -v -keystore debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
 
       - name: Build Debug APK (ready to install & test Google Sign-In)
-        run: ./gradlew :app:assembleDebug
+        run: $GRADLE_CMD :app:assembleDebug --no-daemon
 
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4
@@ -70,7 +86,7 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           echo "${{ secrets.KEYSTORE_BASE64 }}" | tr -d '\n\r ' | base64 -d > my-upload-key.jks
-          ./gradlew :app:assembleRelease :app:bundleRelease
+          $GRADLE_CMD :app:assembleRelease :app:bundleRelease --no-daemon
 
       - name: Upload Signed Release APK & AAB artifacts
         if: steps.keystore_check.outputs.ready == 'true'
@@ -91,6 +107,15 @@ jobs:
             app/build/outputs/apk/debug/*.apk
             app/build/outputs/apk/release/*.apk
             app/build/outputs/bundle/release/*.aab
+
+      - name: Cache Robolectric runtime artifacts
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-m2-${{ hashFiles('gradle/libs.versions.toml') }}
+
+      - name: Run unit & Compose UI tests
+        run: $GRADLE_CMD :app:testDebugUnitTest --no-daemon
 
       - name: Write build summary
         if: always()

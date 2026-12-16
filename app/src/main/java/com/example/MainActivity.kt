@@ -1,6 +1,5 @@
 package com.example
 
-import android.app.Application
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -158,7 +157,7 @@ fun AppContent() {
                 key = uid,
                 factory = viewModelFactory {
                     initializer {
-                        val app = checkNotNull(this[APPLICATION_KEY]) as Application
+                        val app = checkNotNull(this[APPLICATION_KEY])
                         val databaseId = app.getString(R.string.firestore_database_id)
                         val db = FirebaseFirestore.getInstance(databaseId)
                         runCatching {
@@ -331,7 +330,7 @@ fun AuthenticatedAppShell(
     val requiresPinLock = teacher != null && teacher.pinEnabled && teacher.pinHash.length == 6 && !sessionPinUnlocked
     if (requiresPinLock) {
         SessionPinUnlockOverlay(
-            expectedPin = teacher!!.pinHash,
+            expectedPin = teacher.pinHash,
             teacherName = teacher.fullName.ifBlank { "Guru SMAN 1 Cilamaya" },
             onUnlocked = { sessionPinUnlocked = true },
             onSignOutFallback = { signOutUser(credentialManager, scope) }

@@ -121,7 +121,7 @@ fun ReportsScreen(
     }
     val resolvedTeacherSig = rawSchool.subjectTeacherSignatureText.ifBlank { resolvedTeacherName }
     val resolvedTeacherTitle = rawSchool.subjectTeacherTitle.ifBlank {
-        if (!teacher?.subject.isNullOrBlank()) "Guru ${teacher?.subject}" else "Guru Mata Pelajaran"
+        if (!teacher?.subject.isNullOrBlank()) "Guru ${teacher.subject}" else "Guru Mata Pelajaran"
     }
 
     val currentSchool = rawSchool.copy(
