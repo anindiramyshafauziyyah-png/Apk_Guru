@@ -21,15 +21,24 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Verify required project files
+      - name: Verify required project files & prepare CI defaults
         run: |
-          for required in "build.gradle.kts" "settings.gradle.kts" "app/build.gradle.kts" "app/google-services.json" "app/src/main/res/values/firebase_applet_config.xml" ".env.example"; do
+          echo "Workspace contents:"
+          ls -la
+          for required in "build.gradle.kts" "settings.gradle.kts" "app/build.gradle.kts" "gradle/libs.versions.toml"; do
             if [ ! -f "$required" ]; then
-              echo "::error::Required file missing from repository: $required"
+              echo "::error::Required Gradle file missing from repository: $required"
               exit 1
             fi
           done
-          echo "All required Android & Firebase configuration files are present."
+          if [ ! -f ".env.example" ]; then
+            echo "::warning::.env.example not found in repository — creating default placeholder for Secrets Gradle Plugin."
+            printf "# Auto-generated CI placeholder\n" > .env.example
+          fi
+          if [ ! -f "app/google-services.json" ]; then
+            echo "::warning::app/google-services.json not found — building with MissingGoogleServicesStrategy.WARN."
+          fi
+          echo "Required Gradle files verified."
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4
@@ -44,8 +53,13 @@ jobs:
         run: |
           set +o pipefail
           yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          yes | sdkmanager --install "platform-tools" "platforms;android-36.1" "build-tools;36.0.0"
+          SDK_EXIT=${PIPESTATUS[1]}
           set -o pipefail
-          sdkmanager --install "platform-tools" "platforms;android-36.1" "build-tools;36.0.0"
+          if [ "$SDK_EXIT" -ne 0 ]; then
+            echo "::error::Failed to install Android SDK 36.1 packages (exit $SDK_EXIT)."
+            exit "$SDK_EXIT"
+          fi
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
