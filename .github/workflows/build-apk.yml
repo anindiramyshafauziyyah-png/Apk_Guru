@@ -90,6 +90,9 @@ jobs:
           fi
           set -o pipefail
           ls -la "$SDK_DIR/platforms" "$SDK_DIR/build-tools"
+          if [ ! -d "$SDK_DIR/platforms/android-36.1" ]; then
+            echo "::warning::platforms;android-36.1 directory not found after sdkmanager; Gradle will attempt SDK sync."
+          fi
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -105,17 +108,31 @@ jobs:
             echo "GRADLE_CMD=gradle" >> "$GITHUB_ENV"
           fi
           echo 'GRADLE_CI_FLAGS=--no-daemon --no-configuration-cache --stacktrace --console=plain -Dorg.gradle.workers.max=2' >> "$GITHUB_ENV"
+          echo 'GRADLE_OPTS=-Xmx512m -Dfile.encoding=UTF-8' >> "$GITHUB_ENV"
 
       - name: Prepare debug keystore
         run: |
           if [ -f "debug.keystore.base64" ]; then
-            tr -d '\n\r ' < debug.keystore.base64 | base64 -d > debug.keystore
-          else
+            tr -d '\n\r ' < debug.keystore.base64 | base64 -d > debug.keystore || rm -f debug.keystore
+          fi
+          if ! keytool -list -keystore debug.keystore -storepass android >/dev/null 2>&1; then
+            rm -f debug.keystore
             keytool -genkeypair -v -keystore debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           fi
 
       - name: Build Debug APK (ready to install & test Google Sign-In)
-        run: $GRADLE_CMD :app:assembleDebug $GRADLE_CI_FLAGS -Dorg.gradle.jvmargs="-Xmx2560m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8"
+        run: |
+          set +o pipefail
+          $GRADLE_CMD :app:assembleDebug $GRADLE_CI_FLAGS -Dorg.gradle.jvmargs="-Xmx2560m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" 2>&1 | tee /tmp/debug-build.log
+          BUILD_EXIT=${PIPESTATUS[0]}
+          set -o pipefail
+          if [ "$BUILD_EXIT" -ne 0 ]; then
+            echo "### Debug Build Error Log (tail)" >> "$GITHUB_STEP_SUMMARY"
+            echo '```text' >> "$GITHUB_STEP_SUMMARY"
+            tail -n 60 /tmp/debug-build.log >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            exit "$BUILD_EXIT"
+          fi
 
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4

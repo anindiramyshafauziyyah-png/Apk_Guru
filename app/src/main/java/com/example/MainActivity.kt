@@ -158,7 +158,7 @@ fun AppContent() {
                 factory = viewModelFactory {
                     initializer {
                         val app = checkNotNull(this[APPLICATION_KEY])
-                        val databaseId = app.getString(R.string.firestore_database_id)
+                        val databaseId = SchoolRepository.resolveFirestoreDatabaseId(app)
                         val db = FirebaseFirestore.getInstance(databaseId)
                         runCatching {
                             db.firestoreSettings = firestoreSettings {

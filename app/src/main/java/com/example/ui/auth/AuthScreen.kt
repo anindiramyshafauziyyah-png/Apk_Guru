@@ -150,6 +150,13 @@ tailrec fun Context?.findActivity(): Activity? = when (this) {
     else -> null
 }
 
+@Suppress("DiscouragedApi")
+private fun resolveDefaultWebClientId(context: Context): String? {
+    val resId = context.resources.getIdentifier("default_web_client_id", "string", context.packageName)
+    if (resId == 0) return null
+    return runCatching { context.getString(resId) }.getOrNull()?.takeIf { it.isNotBlank() }
+}
+
 fun attemptAutoSignIn(
     context: Context,
     credentialManager: CredentialManager,
@@ -165,9 +172,7 @@ fun attemptAutoSignIn(
         onUnauthenticated()
         return Job().apply { complete() }
     }
-    val clientId = try {
-        context.getString(R.string.default_web_client_id)
-    } catch (_: Exception) {
+    val clientId = resolveDefaultWebClientId(context) ?: run {
         onUnauthenticated()
         return Job().apply { complete() }
     }
@@ -209,10 +214,8 @@ fun onGoogleSignInClicked(
         onAuthError("Konteks Activity tidak ditemukan untuk membuka Google Sign-In")
         return
     }
-    val clientId = try {
-        context.getString(R.string.default_web_client_id)
-    } catch (_: Exception) {
-        onAuthError("Konfigurasi Google Sign-In (default_web_client_id) belum tersedia")
+    val clientId = resolveDefaultWebClientId(context) ?: run {
+        onAuthError("Konfigurasi Google Sign-In (google-services.json) belum tersedia pada build ini")
         return
     }
     if (Firebase.auth.currentUser != null) {

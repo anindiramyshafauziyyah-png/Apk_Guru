@@ -28,10 +28,22 @@ class SchoolRepository(
 ) {
     constructor(context: Context) : this(
         db = FirebaseFirestore.getInstance(
-            context.applicationContext.getString(R.string.firestore_database_id)
+            resolveFirestoreDatabaseId(context.applicationContext)
         ),
         context = context.applicationContext
     )
+
+    companion object {
+        @Suppress("DiscouragedApi")
+        fun resolveFirestoreDatabaseId(context: Context): String {
+            val resId = context.resources.getIdentifier("firestore_database_id", "string", context.packageName)
+            if (resId != 0) {
+                val value = runCatching { context.getString(resId) }.getOrNull()?.trim()
+                if (!value.isNullOrEmpty()) return value
+            }
+            return "(default)"
+        }
+    }
 
     private fun requireUserId(): String {
         return auth.currentUser?.uid?.takeIf { it.isNotBlank() }
