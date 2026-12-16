@@ -363,7 +363,7 @@ fun DashboardScreen(
                 )
                 GlossyStatTile(
                     title = "Rata-Rata Nilai",
-                    value = String.format("%.1f", gradeKpi.avgFinal),
+                    value = String.format(java.util.Locale.US, "%.1f", gradeKpi.avgFinal),
                     subtitle = "${grades.size} rapor terpadu",
                     icon = AppIcons.Assessment,
                     accentColor = RoyalNavy,

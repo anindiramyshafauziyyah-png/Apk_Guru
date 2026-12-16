@@ -21,18 +21,38 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Verify required project files
+        run: |
+          for required in "build.gradle.kts" "settings.gradle.kts" "app/build.gradle.kts" "app/google-services.json" "app/src/main/res/values/firebase_applet_config.xml" ".env.example"; do
+            if [ ! -f "$required" ]; then
+              echo "::error::Required file missing from repository: $required"
+              exit 1
+            fi
+          done
+          echo "All required Android & Firebase configuration files are present."
+
       - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "21"
 
+      - name: Set up Android SDK & install API 36.1
+        uses: android-actions/setup-android@v3
+
+      - name: Accept Android SDK licenses & install required SDK packages
+        run: |
+          set +o pipefail
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          set -o pipefail
+          sdkmanager --install "platform-tools" "platforms;android-36.1" "build-tools;36.0.0"
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "9.3.1"
 
-      - name: Prepare Gradle runner
+      - name: Prepare Gradle runner & CI flags
         run: |
           if [ -f "./gradlew" ] && [ -f "./gradle/wrapper/gradle-wrapper.jar" ]; then
             chmod +x ./gradlew
@@ -40,12 +60,7 @@ jobs:
           else
             echo "GRADLE_CMD=gradle" >> "$GITHUB_ENV"
           fi
-
-      - name: Accept Android SDK licenses
-        run: |
-          if [ -n "$ANDROID_HOME" ] && [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
-            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
-          fi
+          echo 'GRADLE_CI_FLAGS=--no-daemon --no-configuration-cache --stacktrace --console=plain -Dorg.gradle.workers.max=2' >> "$GITHUB_ENV"
 
       - name: Prepare debug keystore
         run: |
@@ -56,7 +71,7 @@ jobs:
           fi
 
       - name: Build Debug APK (ready to install & test Google Sign-In)
-        run: $GRADLE_CMD :app:assembleDebug --no-daemon
+        run: $GRADLE_CMD :app:assembleDebug $GRADLE_CI_FLAGS -Dorg.gradle.jvmargs="-Xmx2560m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8"
 
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4
@@ -86,7 +101,7 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           echo "${{ secrets.KEYSTORE_BASE64 }}" | tr -d '\n\r ' | base64 -d > my-upload-key.jks
-          $GRADLE_CMD :app:assembleRelease :app:bundleRelease --no-daemon
+          $GRADLE_CMD :app:assembleRelease :app:bundleRelease $GRADLE_CI_FLAGS -Dorg.gradle.jvmargs="-Xmx2560m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8"
 
       - name: Upload Signed Release APK & AAB artifacts
         if: steps.keystore_check.outputs.ready == 'true'
@@ -115,7 +130,7 @@ jobs:
           key: robolectric-m2-${{ hashFiles('gradle/libs.versions.toml') }}
 
       - name: Run unit & Compose UI tests
-        run: $GRADLE_CMD :app:testDebugUnitTest --no-daemon
+        run: $GRADLE_CMD :app:testDebugUnitTest $GRADLE_CI_FLAGS -Dorg.gradle.jvmargs="-Xmx2560m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8"
 
       - name: Write build summary
         if: always()

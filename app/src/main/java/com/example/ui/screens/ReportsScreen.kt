@@ -648,8 +648,11 @@ private fun printOfficialReportPdf(
                 callback: LayoutResultCallback,
                 extras: Bundle?
             ) {
+                pdfDocument?.close()
                 pdfDocument = PrintedPdfDocument(context, newAttributes)
                 if (cancellationSignal?.isCanceled == true) {
+                    pdfDocument?.close()
+                    pdfDocument = null
                     callback.onLayoutCancelled()
                     return
                 }
@@ -666,88 +669,114 @@ private fun printOfficialReportPdf(
                 cancellationSignal: CancellationSignal?,
                 callback: WriteResultCallback
             ) {
-                val doc = pdfDocument ?: return
-
-                val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = android.graphics.Color.BLACK
-                    textSize = 14f
-                    typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                val doc = pdfDocument
+                if (doc == null) {
+                    callback.onWriteFailed("Dokumen PDF belum siap")
+                    return
                 }
-                val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = android.graphics.Color.DKGRAY
-                    textSize = 10f
-                }
-                val sigPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = android.graphics.Color.rgb(10, 36, 99)
-                    textSize = 13f
-                    typeface = Typeface.create(Typeface.SERIF, Typeface.ITALIC)
-                }
-                val logoBmp: Bitmap? = DataTransferHelper.decodeBase64ToBitmap(school.customLogoBase64)
-                    ?: BitmapFactory.decodeResource(context.resources, R.drawable.img_logo_sman1_cilamaya)
 
-                pageChunks.forEachIndexed { pageIndex, pageRows ->
-                    val page = doc.startPage(pageIndex)
-                    val canvas: Canvas = page.canvas
-                    var y = 44f
+                var logoBmp: Bitmap? = null
+                try {
+                    if (cancellationSignal?.isCanceled == true) {
+                        callback.onWriteCancelled()
+                        return
+                    }
 
-                    if (pageIndex == 0) {
-                        if (logoBmp != null) {
-                            canvas.drawBitmap(logoBmp, null, Rect(36, 32, 92, 88), null)
+                    val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = android.graphics.Color.BLACK
+                        textSize = 14f
+                        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                    }
+                    val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = android.graphics.Color.DKGRAY
+                        textSize = 10f
+                    }
+                    val sigPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = android.graphics.Color.rgb(10, 36, 99)
+                        textSize = 13f
+                        typeface = Typeface.create(Typeface.SERIF, Typeface.ITALIC)
+                    }
+                    logoBmp = DataTransferHelper.decodeBase64ToBitmap(school.customLogoBase64)
+                        ?: BitmapFactory.decodeResource(context.resources, R.drawable.img_logo_sman1_cilamaya)
+
+                    for (pageIndex in pageChunks.indices) {
+                        if (cancellationSignal?.isCanceled == true) {
+                            callback.onWriteCancelled()
+                            return
                         }
-                        canvas.drawText(school.kopLine1.take(70), 110f, 44f, bodyPaint)
-                        canvas.drawText(school.kopLine2.take(65), 110f, 58f, titlePaint.apply { textSize = 12f })
-                        canvas.drawText(school.schoolName.take(60), 110f, 74f, titlePaint.apply { textSize = 15f })
-                        canvas.drawText("NPSN ${school.npsn} - ${school.address}".take(76), 110f, 88f, bodyPaint)
+                        val pageRows = pageChunks[pageIndex]
+                        val page = doc.startPage(pageIndex)
+                        val canvas: Canvas = page.canvas
+                        var y = 44f
 
-                        val linePaint = Paint().apply { strokeWidth = 2f; color = android.graphics.Color.BLACK }
-                        canvas.drawLine(36f, 100f, 558f, 100f, linePaint)
+                        if (pageIndex == 0) {
+                            if (logoBmp != null && !logoBmp.isRecycled) {
+                                canvas.drawBitmap(logoBmp, null, Rect(36, 32, 92, 88), null)
+                            }
+                            canvas.drawText(school.kopLine1.take(70), 110f, 44f, bodyPaint)
+                            canvas.drawText(school.kopLine2.take(65), 110f, 58f, titlePaint.apply { textSize = 12f })
+                            canvas.drawText(school.schoolName.take(60), 110f, 74f, titlePaint.apply { textSize = 15f })
+                            canvas.drawText("NPSN ${school.npsn} - ${school.address}".take(76), 110f, 88f, bodyPaint)
 
-                        y = 126f
-                        canvas.drawText(reportTitle.take(72), 36f, y, titlePaint.apply { textSize = 12f })
-                        y += 16f
-                        canvas.drawText("Tahun Ajaran ${school.academicYear} | Semester ${school.activeSemester}", 36f, y, bodyPaint)
-                        y += 22f
-                    } else {
-                        canvas.drawText("$reportTitle (Halaman ${pageIndex + 1})", 36f, y, titlePaint.apply { textSize = 11f })
-                        y += 20f
+                            val linePaint = Paint().apply { strokeWidth = 2f; color = android.graphics.Color.BLACK }
+                            canvas.drawLine(36f, 100f, 558f, 100f, linePaint)
+
+                            y = 126f
+                            canvas.drawText(reportTitle.take(72), 36f, y, titlePaint.apply { textSize = 12f })
+                            y += 16f
+                            canvas.drawText("Tahun Ajaran ${school.academicYear} | Semester ${school.activeSemester}", 36f, y, bodyPaint)
+                            y += 22f
+                        } else {
+                            canvas.drawText("$reportTitle (Halaman ${pageIndex + 1})", 36f, y, titlePaint.apply { textSize = 11f })
+                            y += 20f
+                        }
+
+                        val startNumber = pageIndex * rowsPerPage
+                        pageRows.forEachIndexed { idx, cols ->
+                            val line = "${startNumber + idx + 1}. ${cols.joinToString(" | ")}"
+                            canvas.drawText(line.take(92), 36f, y, bodyPaint)
+                            y += 16f
+                        }
+
+                        if (pageIndex == pageChunks.lastIndex) {
+                            y += 24f
+                            val leftX = 36f
+                            val rightX = 330f
+
+                            // Left Signature: Kepala Sekolah
+                            canvas.drawText("Mengetahui,", leftX, y, bodyPaint)
+                            canvas.drawText("Kepala ${school.schoolName},".take(38), leftX, y + 14f, bodyPaint)
+                            canvas.drawText(school.principalSignatureText.take(36), leftX, y + 42f, sigPaint)
+                            canvas.drawText(school.principalName.take(38), leftX, y + 64f, titlePaint.apply { textSize = 10.5f })
+                            canvas.drawText(school.principalNip.take(36), leftX, y + 78f, bodyPaint)
+
+                            // Right Signature: Guru Mata Pelajaran
+                            canvas.drawText("${school.signatureCity}, 15 Desember 2026".take(38), rightX, y, bodyPaint)
+                            canvas.drawText("${school.subjectTeacherTitle.ifBlank { "Guru Mata Pelajaran" }},".take(38), rightX, y + 14f, bodyPaint)
+                            canvas.drawText(school.subjectTeacherSignatureText.ifBlank { school.subjectTeacherName }.take(36), rightX, y + 42f, sigPaint)
+                            canvas.drawText(school.subjectTeacherName.take(38), rightX, y + 64f, titlePaint.apply { textSize = 10.5f })
+                            canvas.drawText(school.subjectTeacherNip.take(36), rightX, y + 78f, bodyPaint)
+                        }
+
+                        doc.finishPage(page)
                     }
 
-                    val startNumber = pageIndex * rowsPerPage
-                    pageRows.forEachIndexed { idx, cols ->
-                        val line = "${startNumber + idx + 1}. ${cols.joinToString(" | ")}"
-                        canvas.drawText(line.take(92), 36f, y, bodyPaint)
-                        y += 16f
+                    FileOutputStream(destination.fileDescriptor).use { out ->
+                        doc.writeTo(out)
                     }
-
-                    if (pageIndex == pageChunks.lastIndex) {
-                        y += 24f
-                        val leftX = 36f
-                        val rightX = 330f
-
-                        // Left Signature: Kepala Sekolah
-                        canvas.drawText("Mengetahui,", leftX, y, bodyPaint)
-                        canvas.drawText("Kepala ${school.schoolName},".take(38), leftX, y + 14f, bodyPaint)
-                        canvas.drawText(school.principalSignatureText.take(36), leftX, y + 42f, sigPaint)
-                        canvas.drawText(school.principalName.take(38), leftX, y + 64f, titlePaint.apply { textSize = 10.5f })
-                        canvas.drawText(school.principalNip.take(36), leftX, y + 78f, bodyPaint)
-
-                        // Right Signature: Guru Mata Pelajaran
-                        canvas.drawText("${school.signatureCity}, 15 Desember 2026".take(38), rightX, y, bodyPaint)
-                        canvas.drawText("${school.subjectTeacherTitle.ifBlank { "Guru Mata Pelajaran" }},".take(38), rightX, y + 14f, bodyPaint)
-                        canvas.drawText(school.subjectTeacherSignatureText.ifBlank { school.subjectTeacherName }.take(36), rightX, y + 42f, sigPaint)
-                        canvas.drawText(school.subjectTeacherName.take(38), rightX, y + 64f, titlePaint.apply { textSize = 10.5f })
-                        canvas.drawText(school.subjectTeacherNip.take(36), rightX, y + 78f, bodyPaint)
+                    callback.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
+                } catch (e: Exception) {
+                    callback.onWriteFailed(e.localizedMessage ?: "Gagal mencetak dokumen PDF")
+                } finally {
+                    if (logoBmp != null && !logoBmp.isRecycled) {
+                        logoBmp.recycle()
                     }
-
-                    doc.finishPage(page)
+                    try {
+                        doc.close()
+                    } catch (_: Exception) {
+                    }
+                    pdfDocument = null
                 }
-
-                FileOutputStream(destination.fileDescriptor).use { out ->
-                    doc.writeTo(out)
-                }
-                doc.close()
-                pdfDocument = null
-                callback.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
             }
         },
         null

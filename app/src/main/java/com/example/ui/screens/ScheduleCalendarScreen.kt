@@ -83,7 +83,7 @@ fun ScheduleCalendarScreen(
     }
 
     val selectedDateIso = remember(selectedDayNumber) {
-        String.format("2026-12-%02d", selectedDayNumber)
+        String.format(java.util.Locale.US, "2026-12-%02d", selectedDayNumber)
     }
 
     val eventDays = remember(events) {

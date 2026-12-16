@@ -397,7 +397,7 @@ fun GradeDistributionBarChart(
                 verticalArrangement = Arrangement.Bottom
             ) {
                 Text(
-                    text = String.format("%.0f", value),
+                    text = String.format(java.util.Locale.US, "%.0f", value),
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
