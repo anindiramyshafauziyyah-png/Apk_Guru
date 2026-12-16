@@ -1,0 +1,6 @@
+{
+  "name": "Admin Guru",
+  "description": "Aplikasi Administrasi Guru lengkap untuk SMAN 1 Cilamaya: absensi satu klik, penilaian digital, jadwal, pembelajaran online, ekstrakurikuler, dan laporan resmi.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

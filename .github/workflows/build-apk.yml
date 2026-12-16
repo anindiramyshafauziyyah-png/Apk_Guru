@@ -1,0 +1,108 @@
+name: Build Admin Guru APK & AAB
+
+on:
+  push:
+    branches: [main, master]
+    tags:
+      - "v*"
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build APK & Release Bundle
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Ensure gradlew is executable
+        run: chmod +x gradlew
+
+      - name: Decode debug keystore
+        run: base64 -d debug.keystore.base64 > debug.keystore
+
+      - name: Run unit & Compose UI tests
+        run: ./gradlew :app:testDebugUnitTest
+
+      - name: Build Debug APK (ready to install & test Google Sign-In)
+        run: ./gradlew :app:assembleDebug
+
+      - name: Upload Debug APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AdminGuru-Debug-APK
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      - name: Check release keystore secrets
+        id: keystore_check
+        env:
+          KS_B64: ${{ secrets.KEYSTORE_BASE64 }}
+          KS_SPW: ${{ secrets.STORE_PASSWORD }}
+          KS_KPW: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KS_B64" ] && [ -n "$KS_SPW" ] && [ -n "$KS_KPW" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build Signed Release APK & Play Store AAB
+        if: steps.keystore_check.outputs.ready == 'true'
+        env:
+          KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | tr -d '\n\r ' | base64 -d > my-upload-key.jks
+          ./gradlew :app:assembleRelease :app:bundleRelease
+
+      - name: Upload Signed Release APK & AAB artifacts
+        if: steps.keystore_check.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: AdminGuru-Release-Signed
+          path: |
+            app/build/outputs/apk/release/*.apk
+            app/build/outputs/bundle/release/*.aab
+          if-no-files-found: error
+
+      - name: Create GitHub Release on version tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/release/*.apk
+            app/build/outputs/bundle/release/*.aab
+
+      - name: Write build summary
+        if: always()
+        run: |
+          echo "### Admin Guru SMAN 1 Cilamaya — Hasil Build" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Debug APK (\`AdminGuru-Debug-APK\`): siap dipasang & mendukung Google Sign-In." >> "$GITHUB_STEP_SUMMARY"
+          if [ "${{ steps.keystore_check.outputs.ready }}" = "true" ]; then
+            echo "- Release APK & AAB (\`AdminGuru-Release-Signed\`): ditandatangani resmi & siap publikasi ke Google Play." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "- Release APK & AAB: tambahkan secrets \`KEYSTORE_BASE64\`, \`STORE_PASSWORD\`, dan \`KEY_PASSWORD\` (alias \`upload\`) untuk membuat build rilis bertanda tangan." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Cleanup sensitive keystores
+        if: always()
+        run: rm -f my-upload-key.jks debug.keystore

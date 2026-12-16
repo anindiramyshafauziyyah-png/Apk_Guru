@@ -1,0 +1,321 @@
+{
+  "entities": {
+    "TeacherProfile": {
+      "title": "TeacherProfile",
+      "description": "Comprehensive teacher account profile, role, and identity verification record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "fullName": { "type": "string" },
+        "email": { "type": "string" },
+        "nip": { "type": "string" },
+        "nuptk": { "type": "string" },
+        "phone": { "type": "string" },
+        "subject": { "type": "string" },
+        "homeroomClass": { "type": "string" },
+        "extracurricularRole": { "type": "string" },
+        "verificationStatus": { "type": "string", "enum": ["TERVERIFIKASI", "MENUNGGU", "BELUM_VERIFIKASI"] },
+        "verificationDocCode": { "type": "string" },
+        "pinEnabled": { "type": "boolean" },
+        "pinHash": { "type": "string" },
+        "twoFactorEnabled": { "type": "boolean" },
+        "bio": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "fullName", "email", "subject", "verificationStatus", "pinEnabled", "twoFactorEnabled", "createdAt", "updatedAt"]
+    },
+    "SchoolSettings": {
+      "title": "SchoolSettings",
+      "description": "School identity for SMAN 1 Cilamaya, custom logo, editable letterhead, principal signature (left), and subject teacher signature (right).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "schoolName": { "type": "string" },
+        "npsn": { "type": "string" },
+        "nss": { "type": "string" },
+        "accreditation": { "type": "string" },
+        "address": { "type": "string" },
+        "website": { "type": "string" },
+        "email": { "type": "string" },
+        "kopLine1": { "type": "string" },
+        "kopLine2": { "type": "string" },
+        "kopLine3": { "type": "string" },
+        "principalName": { "type": "string" },
+        "principalNip": { "type": "string" },
+        "principalSignatureText": { "type": "string" },
+        "subjectTeacherTitle": { "type": "string" },
+        "subjectTeacherName": { "type": "string" },
+        "subjectTeacherNip": { "type": "string" },
+        "subjectTeacherSignatureText": { "type": "string" },
+        "signatureCity": { "type": "string" },
+        "academicYear": { "type": "string" },
+        "activeSemester": { "type": "string", "enum": ["Ganjil", "Genap"] },
+        "customLogoBase64": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "schoolName", "npsn", "accreditation", "address", "kopLine1", "kopLine2", "principalName", "principalNip", "principalSignatureText", "signatureCity", "academicYear", "activeSemester", "createdAt", "updatedAt"]
+    },
+    "SchoolClass": {
+      "title": "SchoolClass",
+      "description": "Class metadata across grade levels X, XI, and XII.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "className": { "type": "string" },
+        "gradeLevel": { "type": "string", "enum": ["X", "XI", "XII"] },
+        "major": { "type": "string" },
+        "homeroomTeacher": { "type": "string" },
+        "room": { "type": "string" },
+        "capacity": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "className", "gradeLevel", "major", "room", "capacity", "createdAt", "updatedAt"]
+    },
+    "Student": {
+      "title": "Student",
+      "description": "Student directory entry across classes X, XI, and XII.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "nis": { "type": "string" },
+        "nisn": { "type": "string" },
+        "fullName": { "type": "string" },
+        "className": { "type": "string" },
+        "gradeLevel": { "type": "string", "enum": ["X", "XI", "XII"] },
+        "gender": { "type": "string", "enum": ["L", "P"] },
+        "parentPhone": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "nis", "fullName", "className", "gradeLevel", "gender", "createdAt", "updatedAt"]
+    },
+    "StaffMember": {
+      "title": "StaffMember",
+      "description": "SMAN 1 Cilamaya teacher and administrative staff directory.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "nip": { "type": "string" },
+        "fullName": { "type": "string" },
+        "role": { "type": "string" },
+        "subjectOrUnit": { "type": "string" },
+        "assignedClass": { "type": "string" },
+        "phone": { "type": "string" },
+        "employmentStatus": { "type": "string", "enum": ["PNS", "PPPK", "Honorer"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "fullName", "role", "subjectOrUnit", "employmentStatus", "createdAt", "updatedAt"]
+    },
+    "TeachingSchedule": {
+      "title": "TeachingSchedule",
+      "description": "Interactive weekly class teaching schedule.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "dayOfWeek": { "type": "string", "enum": ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"] },
+        "startTime": { "type": "string" },
+        "endTime": { "type": "string" },
+        "subject": { "type": "string" },
+        "className": { "type": "string" },
+        "room": { "type": "string" },
+        "topic": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "dayOfWeek", "startTime", "endTime", "subject", "className", "room", "createdAt", "updatedAt"]
+    },
+    "AcademicEvent": {
+      "title": "AcademicEvent",
+      "description": "Academic calendar event integrated with teacher schedules.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "dateIso": { "type": "string" },
+        "category": { "type": "string", "enum": ["UJIAN", "LIBUR", "RAPAT", "ESKUL", "KEGIATAN"] },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "dateIso", "category", "createdAt", "updatedAt"]
+    },
+    "AttendanceRecord": {
+      "title": "AttendanceRecord",
+      "description": "Daily one-click student attendance record (Hadir, Izin, Sakit, Alfa).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "studentId": { "type": "string" },
+        "studentName": { "type": "string" },
+        "className": { "type": "string" },
+        "dateIso": { "type": "string" },
+        "monthKey": { "type": "string" },
+        "semester": { "type": "string", "enum": ["Ganjil", "Genap"] },
+        "status": { "type": "string", "enum": ["HADIR", "IZIN", "SAKIT", "ALFA"] },
+        "note": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "studentId", "studentName", "className", "dateIso", "monthKey", "semester", "status", "createdAt", "updatedAt"]
+    },
+    "StudentGrade": {
+      "title": "StudentGrade",
+      "description": "Integrated digital grade record including H1, H2, H3, Tugas, PTS, PAS/ASAS, and final Rapor predicate.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "studentId": { "type": "string" },
+        "studentName": { "type": "string" },
+        "className": { "type": "string" },
+        "subject": { "type": "string" },
+        "semester": { "type": "string", "enum": ["Ganjil", "Genap"] },
+        "h1": { "type": "number" },
+        "h2": { "type": "number" },
+        "h3": { "type": "number" },
+        "taskScore": { "type": "number" },
+        "pts": { "type": "number" },
+        "pas": { "type": "number" },
+        "finalScore": { "type": "number" },
+        "predicate": { "type": "string", "enum": ["A", "B", "C", "D"] },
+        "teacherNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "studentId", "studentName", "className", "subject", "semester", "h1", "h2", "h3", "taskScore", "pts", "pas", "finalScore", "predicate", "createdAt", "updatedAt"]
+    },
+    "LearningModule": {
+      "title": "LearningModule",
+      "description": "Online learning and teaching toolkit (Materi, Tugas, Kuis, Perangkat Pembelajaran).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "className": { "type": "string" },
+        "subject": { "type": "string" },
+        "moduleType": { "type": "string", "enum": ["MATERI", "TUGAS", "KUIS", "PERANGKAT"] },
+        "description": { "type": "string" },
+        "dueDateIso": { "type": "string" },
+        "attachmentLink": { "type": "string" },
+        "submissionCount": { "type": "integer" },
+        "totalStudents": { "type": "integer" },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "className", "subject", "moduleType", "submissionCount", "totalStudents", "published", "createdAt", "updatedAt"]
+    },
+    "QuizQuestion": {
+      "title": "QuizQuestion",
+      "description": "Interactive quiz question linked to a LearningModule.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "moduleId": { "type": "string" },
+        "questionText": { "type": "string" },
+        "optionA": { "type": "string" },
+        "optionB": { "type": "string" },
+        "optionC": { "type": "string" },
+        "optionD": { "type": "string" },
+        "correctIndex": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "moduleId", "questionText", "optionA", "optionB", "optionC", "optionD", "correctIndex", "createdAt", "updatedAt"]
+    },
+    "Extracurricular": {
+      "title": "Extracurricular",
+      "description": "Extracurricular club and advisor (Pembina Eskul) registry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "coachName": { "type": "string" },
+        "scheduleDay": { "type": "string" },
+        "scheduleTime": { "type": "string" },
+        "location": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "coachName", "scheduleDay", "scheduleTime", "location", "createdAt", "updatedAt"]
+    },
+    "EskulRecord": {
+      "title": "EskulRecord",
+      "description": "Integrated extracurricular attendance and predicate grading record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "eskulId": { "type": "string" },
+        "eskulName": { "type": "string" },
+        "studentId": { "type": "string" },
+        "studentName": { "type": "string" },
+        "className": { "type": "string" },
+        "dateIso": { "type": "string" },
+        "semester": { "type": "string", "enum": ["Ganjil", "Genap"] },
+        "attendanceStatus": { "type": "string", "enum": ["HADIR", "IZIN", "SAKIT", "ALFA"] },
+        "predicate": { "type": "string", "enum": ["Sangat Baik (A)", "Baik (B)", "Cukup (C)", "Kurang (D)"] },
+        "note": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "eskulId", "eskulName", "studentId", "studentName", "className", "dateIso", "semester", "attendanceStatus", "predicate", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/TeacherProfile" },
+      "description": "Teacher profile and security settings document."
+    },
+    "/users/{userId}/school_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/SchoolSettings" },
+      "description": "SMAN 1 Cilamaya logo, letterhead, and dual signature settings."
+    },
+    "/users/{userId}/classes/{classId}": {
+      "schema": { "$ref": "#/entities/SchoolClass" },
+      "description": "Class directory across grades X, XI, and XII."
+    },
+    "/users/{userId}/students/{studentId}": {
+      "schema": { "$ref": "#/entities/Student" },
+      "description": "Student roster across classes X, XI, XII."
+    },
+    "/users/{userId}/staff/{staffId}": {
+      "schema": { "$ref": "#/entities/StaffMember" },
+      "description": "Teacher and staff directory."
+    },
+    "/users/{userId}/schedules/{scheduleId}": {
+      "schema": { "$ref": "#/entities/TeachingSchedule" },
+      "description": "Weekly class schedule entries."
+    },
+    "/users/{userId}/academic_events/{eventId}": {
+      "schema": { "$ref": "#/entities/AcademicEvent" },
+      "description": "Academic calendar milestones and school events."
+    },
+    "/users/{userId}/attendances/{attendanceId}": {
+      "schema": { "$ref": "#/entities/AttendanceRecord" },
+      "description": "Daily student attendance records."
+    },
+    "/users/{userId}/grades/{gradeId}": {
+      "schema": { "$ref": "#/entities/StudentGrade" },
+      "description": "Digital grades (H1, H2, H3, Tugas, PTS, PAS/ASAS)."
+    },
+    "/users/{userId}/learning_modules/{moduleId}": {
+      "schema": { "$ref": "#/entities/LearningModule" },
+      "description": "Online learning materials, assignments, quizzes, and perangkat pembelajaran."
+    },
+    "/users/{userId}/quiz_questions/{questionId}": {
+      "schema": { "$ref": "#/entities/QuizQuestion" },
+      "description": "Interactive quiz questions for learning modules."
+    },
+    "/users/{userId}/extracurriculars/{eskulId}": {
+      "schema": { "$ref": "#/entities/Extracurricular" },
+      "description": "Extracurricular clubs and Pembina assignments."
+    },
+    "/users/{userId}/eskul_records/{recordId}": {
+      "schema": { "$ref": "#/entities/EskulRecord" },
+      "description": "Integrated extracurricular attendance and predicate grades."
+    }
+  }
+}
