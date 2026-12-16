@@ -64,7 +64,21 @@ android {
     compose = true
     buildConfig = true
   }
-  testOptions { unitTests { isIncludeAndroidResources = true } }
+  testOptions {
+    unitTests {
+      isIncludeAndroidResources = true
+      all { test ->
+        test.maxHeapSize = "1536m"
+        test.jvmArgs("-XX:MaxMetaspaceSize=512m")
+        System.getProperty("robolectric.dependency.repo.url")?.let { repoUrl ->
+          test.systemProperty("robolectric.dependency.repo.url", repoUrl)
+        }
+        System.getProperty("robolectric.dependency.repo.id")?.let { repoId ->
+          test.systemProperty("robolectric.dependency.repo.id", repoId)
+        }
+      }
+    }
+  }
   dependenciesInfo {
     includeInApk = false
     includeInBundle = true

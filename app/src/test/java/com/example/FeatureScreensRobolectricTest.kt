@@ -92,7 +92,15 @@ class FeatureScreensRobolectricTest {
     fun ensureFirebaseInitialized() {
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
         if (FirebaseApp.getApps(ctx).isEmpty()) {
-            FirebaseApp.initializeApp(ctx)
+            val initialized = FirebaseApp.initializeApp(ctx)
+            if (initialized == null) {
+                val fallbackOptions = com.google.firebase.FirebaseOptions.Builder()
+                    .setApplicationId("1:000000000000:android:0000000000000000")
+                    .setApiKey("AIzaSyDummyKeyForLocalRobolectricTestOnly")
+                    .setProjectId("dummy-test-project")
+                    .build()
+                FirebaseApp.initializeApp(ctx, fallbackOptions)
+            }
         }
     }
 

@@ -78,7 +78,7 @@ jobs:
 
           set +o pipefail
           yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" --licenses > /dev/null 2>&1 || true
-          if ! (yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" --install "platform-tools" "platforms;android-36.1" "build-tools;36.0.0"); then
+          if ! (yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" --install "platform-tools" "platforms;android-36.1" "platforms;android-36" "build-tools;36.0.0"); then
             echo "Primary sdkmanager install failed; upgrading cmdline-tools;latest and retrying..."
             yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" --install "cmdline-tools;latest" || true
             if [ -x "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" ]; then
@@ -86,7 +86,7 @@ jobs:
             fi
             "$SDKMANAGER" --sdk_root="$SDK_DIR" --list --channel=1 2>/dev/null | grep -E "platforms;android-36|build-tools;36" || true
             yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" --licenses > /dev/null 2>&1 || true
-            yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" --channel=1 --install "platform-tools" "platforms;android-36.1" "build-tools;36.0.0"
+            yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" --channel=1 --install "platform-tools" "platforms;android-36.1" "platforms;android-36" "build-tools;36.0.0"
           fi
           set -o pipefail
           ls -la "$SDK_DIR/platforms" "$SDK_DIR/build-tools"
@@ -105,7 +105,12 @@ jobs:
             chmod +x ./gradlew
             echo "GRADLE_CMD=./gradlew" >> "$GITHUB_ENV"
           else
-            echo "GRADLE_CMD=gradle" >> "$GITHUB_ENV"
+            GRADLE_BIN=$(command -v gradle || find "${GRADLE_USER_HOME:-$HOME/.gradle}" -type f -name gradle -path "*/bin/gradle" 2>/dev/null | head -n 1 || true)
+            if [ -z "$GRADLE_BIN" ]; then
+              echo "::error::Gradle executable not found after setup-gradle."
+              exit 1
+            fi
+            echo "GRADLE_CMD=$GRADLE_BIN" >> "$GITHUB_ENV"
           fi
           echo 'GRADLE_CI_FLAGS=--no-daemon --no-configuration-cache --stacktrace --console=plain -Dorg.gradle.workers.max=2' >> "$GITHUB_ENV"
           echo 'GRADLE_OPTS=-Xmx512m -Dfile.encoding=UTF-8' >> "$GITHUB_ENV"
@@ -162,7 +167,17 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           echo "${{ secrets.KEYSTORE_BASE64 }}" | tr -d '\n\r ' | base64 -d > my-upload-key.jks
-          $GRADLE_CMD :app:assembleRelease :app:bundleRelease $GRADLE_CI_FLAGS -Dorg.gradle.jvmargs="-Xmx2560m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8"
+          set +o pipefail
+          $GRADLE_CMD :app:assembleRelease :app:bundleRelease $GRADLE_CI_FLAGS -Dorg.gradle.jvmargs="-Xmx2560m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" 2>&1 | tee /tmp/release-build.log
+          REL_EXIT=${PIPESTATUS[0]}
+          set -o pipefail
+          if [ "$REL_EXIT" -ne 0 ]; then
+            echo "### Release Build Error Log (tail)" >> "$GITHUB_STEP_SUMMARY"
+            echo '```text' >> "$GITHUB_STEP_SUMMARY"
+            tail -n 60 /tmp/release-build.log >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            exit "$REL_EXIT"
+          fi
 
       - name: Upload Signed Release APK & AAB artifacts
         if: steps.keystore_check.outputs.ready == 'true'
@@ -191,7 +206,25 @@ jobs:
           key: robolectric-m2-${{ hashFiles('gradle/libs.versions.toml') }}
 
       - name: Run unit & Compose UI tests
-        run: $GRADLE_CMD :app:testDebugUnitTest $GRADLE_CI_FLAGS -Dorg.gradle.jvmargs="-Xmx2560m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8"
+        run: |
+          set +o pipefail
+          ROBO_FLAGS="-Drobolectric.dependency.repo.url=https://maven-central.storage-download.googleapis.com/maven2 -Drobolectric.dependency.repo.id=central"
+          $GRADLE_CMD :app:testDebugUnitTest $GRADLE_CI_FLAGS $ROBO_FLAGS -Dorg.gradle.jvmargs="-Xmx2560m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" 2>&1 | tee /tmp/test-build.log
+          TEST_EXIT=${PIPESTATUS[0]}
+          if [ "$TEST_EXIT" -ne 0 ]; then
+            echo "Retrying unit tests once in case of transient network error..."
+            sleep 5
+            $GRADLE_CMD :app:testDebugUnitTest $GRADLE_CI_FLAGS $ROBO_FLAGS -Dorg.gradle.jvmargs="-Xmx2560m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" 2>&1 | tee /tmp/test-build.log
+            TEST_EXIT=${PIPESTATUS[0]}
+          fi
+          set -o pipefail
+          if [ "$TEST_EXIT" -ne 0 ]; then
+            echo "### Unit Test Error Log (tail)" >> "$GITHUB_STEP_SUMMARY"
+            echo '```text' >> "$GITHUB_STEP_SUMMARY"
+            tail -n 60 /tmp/test-build.log >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            exit "$TEST_EXIT"
+          fi
 
       - name: Write build summary
         if: always()
